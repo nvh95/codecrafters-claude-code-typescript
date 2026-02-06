@@ -20,8 +20,30 @@ async function main() {
 
   const response = await client.chat.completions.create({
     model: "anthropic/claude-haiku-4.5",
+    // model: "openrouter/free",
+    // model: "deepseek/deepseek-r1-0528:free",
     messages: [{ role: "user", content: prompt }],
+    tools: [
+      {
+        type: "function",
+        function: {
+          name: "Read",
+          description: "Read and return the contents of a file",
+          parameters: {
+            type: "object",
+            properties: {
+              file_path: {
+                type: "string",
+                description: "The path to the file to read",
+              },
+            },
+            required: ["file_path"],
+          },
+        },
+      },
+    ],
   });
+  // console.log("response", response);
 
   if (!response.choices || response.choices.length === 0) {
     throw new Error("no choices in response");
