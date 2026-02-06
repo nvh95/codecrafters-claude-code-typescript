@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import fs from "fs";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
@@ -19,10 +20,15 @@ async function main() {
   });
 
   const response = await client.chat.completions.create({
-    model: "anthropic/claude-haiku-4.5",
+    // model: "anthropic/claude-haiku-4.5",
     // model: "openrouter/free",
+    model:
+      process.env.LOCAL === "true"
+        ? "tngtech/tng-r1t-chimera:free"
+        : "anthropic/claude-haiku-4.5",
     // model: "deepseek/deepseek-r1-0528:free",
     messages: [{ role: "user", content: prompt }],
+    // max_tokens: 8000,
     tools: [
       {
         type: "function",
@@ -43,17 +49,29 @@ async function main() {
       },
     ],
   });
-  // console.log("response", response);
+  // console.dir(response, { depth: null });
 
   if (!response.choices || response.choices.length === 0) {
     throw new Error("no choices in response");
   }
 
-  // You can use print statements as follows for debugging, they'll be visible when running tests.
-  console.error("Logs from your program will appear here!");
+  const message = response.choices?.[0].message;
 
-  // TODO: Uncomment the lines below to pass the first stage
-  console.log(response.choices[0].message.content);
+  const toolCalls = message?.tool_calls;
+
+  const tool = toolCalls?.[0];
+
+  if (tool) {
+    const name = tool?.function?.name;
+    const args = JSON.parse(tool?.function?.arguments);
+    if (name === "Read") {
+      const filePath = args.file_path;
+      const fileContent = fs.readFileSync(filePath, "utf8");
+      console.log(fileContent);
+    }
+  } else {
+    console.log(response.choices[0].message.content);
+  }
 }
 
 main();
