@@ -53,6 +53,27 @@ async function main() {
             },
           },
         },
+        {
+          type: "function",
+          function: {
+            name: "Write",
+            description: "Write content to a file",
+            parameters: {
+              type: "object",
+              required: ["file_path", "content"],
+              properties: {
+                file_path: {
+                  type: "string",
+                  description: "The path of the file to write to",
+                },
+                content: {
+                  type: "string",
+                  description: "The content to write to the file",
+                },
+              },
+            },
+          },
+        },
       ],
     });
     // console.dir(response, { depth: null });
@@ -83,6 +104,16 @@ async function main() {
           role: "tool",
           tool_call_id: tool.id,
           content: fileContent,
+        });
+      }
+      if (name === "Write") {
+        const filePath = args.file_path;
+        const fileContent = args.content;
+        fs.writeFileSync(filePath, fileContent);
+        messages.push({
+          role: "tool",
+          tool_call_id: tool.id,
+          content: `File written to ${filePath}`,
         });
       }
     });

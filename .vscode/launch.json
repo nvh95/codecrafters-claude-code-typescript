@@ -10,7 +10,7 @@
             "request": "launch",
             "name": "Debug File Bun",
             "program": "${file}",
-            "args": ["-p", "Answer the question in the file hello.md. Number only."],
+            "args": ["-p", "Check instruction.md and create the file it specifies. File should have 1 line."],
             "cwd": "${workspaceFolder}",
             "stopOnEntry": false,
             "watchMode": false
