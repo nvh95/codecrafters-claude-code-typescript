@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import fs from "fs";
 import type { ChatCompletionCreateParamsBase } from "openai/resources/chat/completions.mjs";
+import { execSync, type ExecException } from "child_process";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
@@ -74,6 +75,23 @@ async function main() {
             },
           },
         },
+        {
+          type: "function",
+          function: {
+            name: "Bash",
+            description: "Execute a shell command",
+            parameters: {
+              type: "object",
+              required: ["command"],
+              properties: {
+                command: {
+                  type: "string",
+                  description: "The command to execute",
+                },
+              },
+            },
+          },
+        },
       ],
     });
     // console.dir(response, { depth: null });
@@ -114,6 +132,25 @@ async function main() {
           role: "tool",
           tool_call_id: tool.id,
           content: `File written to ${filePath}`,
+        });
+      }
+      if (name === "Bash") {
+        const command = args.command;
+        let output = "";
+        try {
+          output = execSync(command, { encoding: "utf8" });
+        } catch (error) {
+          if (error instanceof Error) {
+            output =
+              (error as ExecException)?.stderr?.toString() ?? error.message;
+          } else {
+            output = String(error);
+          }
+        }
+        messages.push({
+          role: "tool",
+          tool_call_id: tool.id,
+          content: output,
         });
       }
     });
