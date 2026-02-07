@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import fs from "fs";
+import type { ChatCompletionCreateParamsBase } from "openai/resources/chat/completions.mjs";
 
 async function main() {
   const [, , flag, prompt] = process.argv;
@@ -19,58 +20,72 @@ async function main() {
     baseURL: baseURL,
   });
 
-  const response = await client.chat.completions.create({
-    // model: "anthropic/claude-haiku-4.5",
-    // model: "openrouter/free",
-    model:
-      process.env.LOCAL === "true"
-        ? "tngtech/tng-r1t-chimera:free"
-        : "anthropic/claude-haiku-4.5",
-    // model: "deepseek/deepseek-r1-0528:free",
-    messages: [{ role: "user", content: prompt }],
-    // max_tokens: 8000,
-    tools: [
-      {
-        type: "function",
-        function: {
-          name: "Read",
-          description: "Read and return the contents of a file",
-          parameters: {
-            type: "object",
-            properties: {
-              file_path: {
-                type: "string",
-                description: "The path to the file to read",
+  let messages = [
+    { role: "user", content: prompt },
+  ] as ChatCompletionCreateParamsBase["messages"];
+
+  while (true) {
+    const response = await client.chat.completions.create({
+      // model: "anthropic/claude-haiku-4.5",
+      // model: "openrouter/free",
+      model:
+        process.env.LOCAL === "true"
+          ? "tngtech/tng-r1t-chimera:free"
+          : "anthropic/claude-haiku-4.5",
+      // model: "deepseek/deepseek-r1-0528:free",
+      messages,
+      // max_tokens: 8000,
+      tools: [
+        {
+          type: "function",
+          function: {
+            name: "Read",
+            description: "Read and return the contents of a file",
+            parameters: {
+              type: "object",
+              properties: {
+                file_path: {
+                  type: "string",
+                  description: "The path to the file to read",
+                },
               },
+              required: ["file_path"],
             },
-            required: ["file_path"],
           },
         },
-      },
-    ],
-  });
-  // console.dir(response, { depth: null });
+      ],
+    });
+    // console.dir(response, { depth: null });
 
-  if (!response.choices || response.choices.length === 0) {
-    throw new Error("no choices in response");
-  }
-
-  const message = response.choices?.[0].message;
-
-  const toolCalls = message?.tool_calls;
-
-  const tool = toolCalls?.[0];
-
-  if (tool) {
-    const name = tool?.function?.name;
-    const args = JSON.parse(tool?.function?.arguments);
-    if (name === "Read") {
-      const filePath = args.file_path;
-      const fileContent = fs.readFileSync(filePath, "utf8");
-      console.log(fileContent);
+    if (!response.choices || response.choices.length === 0) {
+      throw new Error("no choices in response");
     }
-  } else {
-    console.log(response.choices[0].message.content);
+
+    const message = response.choices?.[0].message;
+
+    const toolCalls = message?.tool_calls || [];
+    if (
+      toolCalls.length === 0 ||
+      response.choices?.[0].finish_reason === "stop"
+    ) {
+      console.log(response.choices[0].message.content);
+      break;
+    }
+    messages.push(message);
+
+    toolCalls.forEach((tool) => {
+      const name = tool.function?.name;
+      const args = JSON.parse(tool.function?.arguments);
+      if (name === "Read") {
+        const filePath = args.file_path;
+        const fileContent = fs.readFileSync(filePath, "utf8");
+        messages.push({
+          role: "tool",
+          tool_call_id: tool.id,
+          content: fileContent,
+        });
+      }
+    });
   }
 }
 
